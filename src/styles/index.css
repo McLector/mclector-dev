@@ -1,4 +1,4 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 /* Tailwind scans every tracked file in the repo for class names, comments and prose included. The reference
    mockups and session notes under docs/ are prose and standalone HTML, not part of the app, so keep them out:
@@ -258,17 +258,6 @@
   }
 }
 
-/* A very slow drift of each star layer. The two layers run at different speeds, so they read as two depths. The
-   layers are oversized (inset -10%), so a 5% travel never uncovers an edge. */
-@keyframes star-drift {
-  from {
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    transform: translate3d(-5%, -3%, 0);
-  }
-}
-
 /* The horizon glow breathes down from its peak and back. The peak (opacity 1) is also the still frame, so with
    Animations off the backdrop shows its full look. */
 @keyframes horizon-breathe {
@@ -345,6 +334,9 @@
       radial-gradient(80% 34% at 50% 98%, color-mix(in oklab, var(--arc) calc(var(--horizon-glow) * 100%), transparent), transparent 72%),
       radial-gradient(62% 52% at 50% 56%, color-mix(in oklab, var(--arc) calc(var(--horizon-glow) * 45%), transparent), transparent 74%);
     opacity: 1;
+    /* The engine (src/layout/sky) sets --sky-lift (0..1, how far down the page you are) while Animations is on and
+       removes it when it is off, so the glow rises a little as you scroll and rests at 0 otherwise. */
+    transform: translateY(calc(var(--sky-lift, 0) * -7%));
     animation: horizon-breathe 30s ease-in-out infinite;
   }
   /* Light: one low wash only (the white mock-up has nothing around the window). */
@@ -363,63 +355,16 @@
     display: none;
   }
 
-  /* Two sparse star layers, hand-placed as tiled radial-gradient dots, masked so they thin out toward the horizon.
-     They are oversized (inset -10%) so the drift never uncovers an edge; being `position: fixed`, the overhang
-     never adds to the page's scroll width. */
-  .stars,
-  .stars-near {
+  /* The stars are drawn on this canvas by src/layout/sky: a still frame with Animations off, and the cursor, tap,
+     scroll and falling-star reactions while it is on. It is a fixed, viewport-sized sheet, so it never adds to the
+     page's scroll width, and it is inert (pointer-events: none): the engine listens on the window instead. */
+  .sky-canvas {
     position: fixed;
-    inset: -10%;
+    inset: 0;
+    width: 100%;
+    height: 100%;
     z-index: -9;
     pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, black 20%, transparent 74%);
-    mask-image: linear-gradient(to bottom, black 20%, transparent 74%);
-  }
-
-  /* Far layer: eight faint 1px dots. */
-  .stars {
-    background-image:
-      radial-gradient(1px 1px at 12% 18%, var(--star-color) 99%, transparent),
-      radial-gradient(1px 1px at 78% 12%, var(--star-color) 99%, transparent),
-      radial-gradient(1px 1px at 34% 30%, var(--star-color) 99%, transparent),
-      radial-gradient(1px 1px at 91% 34%, var(--star-color) 99%, transparent),
-      radial-gradient(1px 1px at 6% 52%, var(--star-color) 99%, transparent),
-      radial-gradient(1px 1px at 62% 44%, var(--star-color) 99%, transparent),
-      radial-gradient(1px 1px at 48% 8%, var(--star-color) 99%, transparent),
-      radial-gradient(1px 1px at 96% 66%, var(--star-color) 99%, transparent);
-    background-size: 50% 50%;
-    opacity: calc(var(--star-strength) * 0.7);
-    animation: star-drift 160s linear infinite alternate;
-  }
-
-  /* Near layer: four slightly larger, brighter dots, drifting faster. */
-  .stars-near {
-    background-image:
-      radial-gradient(1.5px 1.5px at 22% 14%, var(--star-color) 99%, transparent),
-      radial-gradient(1.8px 1.8px at 70% 26%, var(--star-color) 99%, transparent),
-      radial-gradient(1.5px 1.5px at 44% 52%, var(--star-color) 99%, transparent),
-      radial-gradient(1.5px 1.5px at 88% 8%, var(--star-color) 99%, transparent);
-    background-size: 80% 80%;
-    opacity: var(--star-strength);
-    animation: star-drift 90s linear infinite alternate;
-  }
-
-  /* Light: one layer of eight 2px steel-blue dots (the white mock-up's dust); the near layer is not drawn. */
-  :root[data-theme="light"] .stars {
-    background-image:
-      radial-gradient(2px 2px at 12% 18%, var(--star-color) 99%, transparent),
-      radial-gradient(2px 2px at 78% 12%, var(--star-color) 99%, transparent),
-      radial-gradient(2px 2px at 34% 36%, var(--star-color) 99%, transparent),
-      radial-gradient(2px 2px at 91% 40%, var(--star-color) 99%, transparent),
-      radial-gradient(2px 2px at 6% 58%, var(--star-color) 99%, transparent),
-      radial-gradient(2px 2px at 62% 48%, var(--star-color) 99%, transparent),
-      radial-gradient(2px 2px at 48% 8%, var(--star-color) 99%, transparent),
-      radial-gradient(2px 2px at 96% 66%, var(--star-color) 99%, transparent);
-    background-size: 46% 46%;
-    opacity: var(--star-strength);
-  }
-  :root[data-theme="light"] .stars-near {
-    display: none;
   }
 
   /* The horizon hairline, 4% above the bottom edge. */
@@ -468,7 +413,8 @@
 
 @layer utilities {
   /* The Animations toggle (src/lib/motion.ts) sets `data-motion` on <html>. OFF freezes AMBIENT keyframe
-     animations only: the star drift, the horizon glow's breath, the status ripple, card entrances. It deliberately never touches
+     animations only: the horizon glow's breath, the status ripple, card entrances. (The star canvas and its
+     reactions are stopped by the engine itself, src/layout/sky.) It deliberately never touches
      `transition-*`, because hover and focus transitions are locked on for every visitor in both states.
 
      It also zeroes `animation-delay`. The entrance stagger animates with a per-card delay and `fill-mode: both`,
