@@ -37,7 +37,7 @@ The replacement is a single quiet idea that suits the space-console identity (So
 **My calls (the owner has not chosen yet; change any of these freely)**
 4. Dark-theme strength: **Subtle**, because the brief is "not overwhelming".
 5. Glow placement: **around the window** rather than only the bottom edge, because on desktop the scaled window covers most of the viewport and a bottom-edge glow would mostly sit behind it.
-6. Pointer parallax on the stars is **dropped**. The mock-ups never included it and it adds a pointer listener for little gain.
+6. Pointer parallax on the stars is **dropped**. The mock-ups never included it and it adds a pointer listener for little gain. **Reversed 2026-11-18 by the owner:** the sky now reacts to the visitor (cursor spotlight, trailing glow, click/tap ripple, falling stars; scroll parallax on phones). The stars moved to a canvas, `src/layout/sky`. See `docs/contracts.md` and the live mock-up the owner approved.
 7. The "Let's Connect" neon sign stays a dark navy plate in both themes, as it is today. It becomes the one dark object on the white page.
 
 ## Design

@@ -2,8 +2,9 @@
  * The visitor's Animations setting (the toggle top-right). Same shape as `theme.ts`: pure decision logic
  * here, unit-tested directly; the toggle and the components that react to it live elsewhere.
  *
- * WHAT IT GOVERNS: ambient, decorative motion only: the backdrop's horizon-glow breathing and star drift,
- * the status ripple, entrance staggers and the project overlay's large open/close motion.
+ * WHAT IT GOVERNS: ambient, decorative motion only: the backdrop's horizon-glow breathing and the star canvas
+ * (twinkle, cursor spotlight, click/tap ripple, falling stars, scroll parallax; src/layout/sky), the status
+ * ripple, entrance staggers and the project overlay's large open/close motion.
  * The hologram scene is independent of it (see `useSceneCapability`), so this one never touches it.
  *
  * WHAT IT NEVER TOUCHES: hover, focus and active transitions. They are locked on, in both states, for every

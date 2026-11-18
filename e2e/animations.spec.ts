@@ -15,18 +15,36 @@ const THEME = '[data-testid="theme-toggle"]';
 const desktopOnly = () => test.info().project.name !== "chromium";
 
 const longest = (durations: string) => Math.max(...durations.split(",").map((d) => parseFloat(d)));
-const stars = (page: Page) =>
-  page.locator(".stars").evaluate((el) => getComputedStyle(el).animationDuration);
-
-const starsNear = (page: Page) =>
-  page.locator(".stars-near").evaluate((el) => getComputedStyle(el).animationDuration);
 const galaxyGlow = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.querySelector(".galaxy")!, "::before").animationDuration);
 
-/** A tall strip down the left edge: only the backdrop paints there (the window is centred); used to prove it is frozen when off. */
-async function galaxyStrip(page: Page) {
-  return page.screenshot({ clip: { x: 0, y: 0, width: 110, height: 700 } });
-}
+/** The star canvas as an image string: equal strings mean not one pixel changed. */
+const skyPixels = (page: Page) => page.evaluate(() => (document.querySelector(".sky-canvas") as HTMLCanvasElement).toDataURL());
+
+/** How many canvas pixels are painted (alpha > 0) in a square of half-size `r` CSS px around (x, y). */
+const paintedAround = (page: Page, x: number, y: number, r: number) =>
+  page.evaluate(
+    ({ x, y, r }) => {
+      const c = document.querySelector(".sky-canvas") as HTMLCanvasElement;
+      const s = c.width / window.innerWidth;
+      const px = (v: number) => Math.round(v * s);
+      const data = c.getContext("2d")!.getImageData(px(Math.max(0, x - r)), px(Math.max(0, y - r)), px(2 * r), px(2 * r)).data;
+      let n = 0;
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 0) n += 1;
+      return n;
+    },
+    { x, y, r },
+  );
+
+/**
+ * A pointerdown on `selector` (the page body when omitted) at (x, y). Dispatched, not clicked, so a card's own
+ * click behaviour (opening an overlay) never runs: this tests the sky's reaction alone.
+ */
+const pointerDownAt = (page: Page, pointerType: "mouse" | "touch", x: number, y: number, selector = "body") =>
+  page.locator(selector).first().evaluate(
+    (el, a) => el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: a.x, clientY: a.y, pointerType: a.pointerType, button: 0 })),
+    { x, y, pointerType },
+  );
 
 test.describe("the Animations toggle", () => {
   test.use({ storageState: NO_STORAGE });
@@ -68,7 +86,7 @@ test.describe("the Animations toggle", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
     await expect(page.locator(TOGGLE)).toHaveAttribute("aria-pressed", "true");
-    expect(await stars(page).then(longest)).toBeGreaterThan(1);
+    expect(longest(await galaxyGlow(page))).toBeGreaterThan(1);
   });
 
   test("is keyboard operable", async ({ page }) => {
@@ -84,35 +102,67 @@ test.describe("the Animations toggle", () => {
 test.describe("the Animations toggle, switched on", () => {
   test.use({ storageState: async ({ baseURL }, provide) => provide(animationsOnState(baseURL!)) });
 
-  test("off freezes the ambient layer; on brings it back — live, no reload", async ({ page }) => {
-    test.skip(desktopOnly(), "the galaxy strip is only free of content at desktop widths");
+  test("off freezes the sky; on brings it back, live with no reload", async ({ page }) => {
     await page.goto("/");
 
-    // ON: the star layers drift slowly and the galaxy glow breathes (too slow for a pixel diff, so read computed styles).
+    // ON: the glow breathes (30s keyframes) and the star canvas twinkles, so its pixels change between frames.
     const expectOn = async () => {
       await expect.poll(() => galaxyGlow(page)).toBe("30s");
-      await expect.poll(() => stars(page).then(longest)).toBeGreaterThan(100); // 160s drift
-      await expect.poll(() => starsNear(page).then(longest)).toBeGreaterThan(60);
+      const before = await skyPixels(page);
+      await page.waitForTimeout(700);
+      expect(await skyPixels(page) === before, "the star canvas should twinkle while animations are on").toBe(false);
     };
     await expectOn();
 
-    // OFF
+    // OFF: nothing moves, and a click on the sky does nothing.
     await page.locator(TOGGLE).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expect(page.locator(TOGGLE)).toHaveAttribute("aria-pressed", "false");
-    expect(await stars(page).then(longest)).toBeLessThan(0.01);
-    expect(await starsNear(page).then(longest)).toBeLessThan(0.01);
     expect(longest(await galaxyGlow(page))).toBeLessThan(0.01);
     await page.waitForTimeout(300); // let the last in-flight frame land
-    const c = await galaxyStrip(page);
+    const still = await skyPixels(page);
+    await pointerDownAt(page, "mouse", 300, 300);
     await page.waitForTimeout(700);
-    const d = await galaxyStrip(page);
-    expect(c.equals(d), "the backdrop kept moving with animations off").toBe(true);
+    expect(await skyPixels(page) === still, "the sky kept moving, or reacted to a click, with animations off").toBe(true);
 
     // ON again
     await page.locator(TOGGLE).click();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
     await expectOn();
+  });
+
+  for (const pointerType of ["mouse", "touch"] as const) {
+    test(`a ${pointerType === "mouse" ? "click" : "tap"} on empty sky sends a ring across it; on a card it does nothing`, async ({ page }) => {
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+      const R = 200;
+      const card = page.locator("[data-bento-area]").first();
+
+      // On a card: ignored. Nothing new is painted around the point.
+      const beforeCard = await paintedAround(page, 300, 300, R);
+      await card.evaluate(
+        (el, a) => el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: a.x, clientY: a.y, pointerType: a.t, button: 0 })),
+        { x: 300, y: 300, t: pointerType },
+      );
+      await page.waitForTimeout(350);
+      expect(Math.abs((await paintedAround(page, 300, 300, R)) - beforeCard), "a card must not trigger the sky").toBeLessThan(80);
+      await page.waitForTimeout(1500); // let any stray ring die
+
+      // On empty sky: a ring about 70px wide after 350ms puts hundreds of new pixels on the canvas.
+      const beforeSky = await paintedAround(page, 300, 300, R);
+      await pointerDownAt(page, pointerType, 300, 300);
+      await page.waitForTimeout(350);
+      expect((await paintedAround(page, 300, 300, R)) - beforeSky, "the ring").toBeGreaterThan(200);
+    });
+  }
+
+  test("the sky does not widen the page on a phone, with animations on", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await pointerDownAt(page, "touch", 100, 100);
+    await page.waitForTimeout(300);
+    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+    expect(widths.scroll).toBeLessThanOrEqual(widths.inner);
   });
 
   test("the horizon hairline stays 4% above the bottom edge", async ({ page }) => {
@@ -147,7 +197,7 @@ test.describe("the Animations toggle, switched on", () => {
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
     await expect(page.locator(TOGGLE)).toHaveAttribute("aria-pressed", "false");
-    expect(await stars(page).then(longest)).toBeLessThan(0.01);
+    expect(longest(await galaxyGlow(page))).toBeLessThan(0.01);
   });
 
   test("switching off never zeroes a hover transition", async ({ page }) => {
