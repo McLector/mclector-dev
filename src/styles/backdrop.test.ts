@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 /**
  * Source guards for the quiet backdrop (GalaxyBackdrop: `.galaxy`, `.stars`, `.stars-near`, `.horizon-line`).

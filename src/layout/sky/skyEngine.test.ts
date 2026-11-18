@@ -1,4 +1,4 @@
-﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setMotion } from "@/lib/motion";
 import { createSkyEngine, type SkyEngine } from "./skyEngine";
 

@@ -122,8 +122,9 @@ test.describe("with the OS reduced-motion setting ON", () => {
     test("hover animates AND ambient motion still runs: the OS setting is ignored", async ({ page }) => {
       await open(page);
       expect(await page.locator("html").getAttribute("data-motion")).toBe("on");
-      // Ambient keyframes run at their authored speed (160s drift), not frozen to ~0.
-      expect(longest(await style(page, ".stars", "animation-duration"))).toBeGreaterThan(1);
+      // Ambient keyframes run at their authored speed (the 30s glow breath), not frozen to ~0.
+      const glow = await page.evaluate(() => getComputedStyle(document.querySelector(".galaxy")!, "::before").animationDuration);
+      expect(longest(glow)).toBeGreaterThan(1);
       await expectHoverWorks(page);
     });
   });

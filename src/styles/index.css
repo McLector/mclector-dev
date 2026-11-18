@@ -1,4 +1,4 @@
-﻿@import "tailwindcss";
+@import "tailwindcss";
 
 /* Tailwind scans every tracked file in the repo for class names, comments and prose included. The reference
    mockups and session notes under docs/ are prose and standalone HTML, not part of the app, so keep them out:
