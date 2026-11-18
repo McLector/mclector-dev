@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setMotion } from "@/lib/motion";
 import { createSkyEngine, type SkyEngine } from "./skyEngine";
 
@@ -126,7 +126,7 @@ describe("createSkyEngine", () => {
     setDims(1024, 768);
     canvas = document.createElement("canvas");
     rec = recordingCtx();
-    canvas.getContext = (() => rec.ctx) as typeof canvas.getContext;
+    canvas.getContext = (() => rec.ctx) as unknown as typeof canvas.getContext;
     loop = makeLoop();
     tracker = trackListeners();
     document.body.innerHTML = "";
@@ -193,7 +193,7 @@ describe("createSkyEngine", () => {
     });
 
     it("survives a browser with no 2D context", () => {
-      canvas.getContext = (() => null) as typeof canvas.getContext;
+      canvas.getContext = (() => null) as unknown as typeof canvas.getContext;
       expect(() => make()).not.toThrow();
       expect(() => setMotion("on")).not.toThrow();
       expect(loop.pending).toBe(0);
@@ -271,7 +271,7 @@ describe("createSkyEngine", () => {
     it("a click or tap on empty sky sends a ripple ring", () => {
       for (const pointerType of ["mouse", "touch"]) {
         rec = recordingCtx();
-        canvas.getContext = (() => rec.ctx) as typeof canvas.getContext;
+        canvas.getContext = (() => rec.ctx) as unknown as typeof canvas.getContext;
         engine?.destroy();
         make();
         pointer("pointerdown", { x: 300, y: 300, pointerType }, document.body);

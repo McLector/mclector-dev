@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+﻿import { describe, expect, it } from "vitest";
 
 /**
  * Source guards for the quiet backdrop (GalaxyBackdrop: `.galaxy`, `.stars`, `.stars-near`, `.horizon-line`).
@@ -61,7 +61,6 @@ const count = (s: string, needle: string) => s.split(needle).length - 1;
 
 const LIGHT = ':root[data-theme="light"]';
 const glowMix = (pct: string) => `color-mix(in oklab, var(--arc) calc(var(--horizon-glow) * ${pct}), transparent)`;
-const MASK = "linear-gradient(to bottom, black 20%, transparent 74%)";
 
 describe("the quiet backdrop CSS", () => {
   it("loads the real stylesheet (guards against the glob matching nothing)", () => {
@@ -155,68 +154,38 @@ describe("the quiet backdrop CSS", () => {
     expect(decl(rules(`${LIGHT} .galaxy::after`), "display")).toBe("none");
   });
 
-  it("uses the approved motion timings", () => {
+  it("uses the approved glow timing and nothing else animates in CSS", () => {
     expect(decl(rules(".galaxy::before"), "animation")).toBe("horizon-breathe 30s ease-in-out infinite");
-    expect(decl(rules(".stars"), "animation")).toBe("star-drift 160s linear infinite alternate");
-    expect(decl(rules(".stars-near"), "animation")).toBe("star-drift 90s linear infinite alternate");
     // The light theme changes the look, never the timing.
-    for (const sel of [".galaxy::before", ".stars", ".stars-near"]) {
-      expect(decl(rules(`${LIGHT} ${sel}`), "animation"), sel).toBeUndefined();
-    }
+    expect(decl(rules(`${LIGHT} .galaxy::before`), "animation")).toBeUndefined();
+    // The stars are drawn and animated by the canvas (src/layout/sky), so no CSS drift remains.
+    expect(css).not.toContain("star-drift");
   });
 
-  it("drifts the stars to translate3d(-5%, -3%, 0) and breathes the glow from 0.75 to 1", () => {
-    const drift = keyframes("star-drift");
-    expect(drift).toMatch(/from \{ transform: translate3d\(0, 0, 0\); \}/);
-    expect(drift).toMatch(/to \{ transform: translate3d\(-5%, -3%, 0\); \}/);
+  it("breathes the glow from 0.75 to 1", () => {
     const breathe = keyframes("horizon-breathe");
     expect(breathe).toMatch(/0%, 100% \{ opacity: 0\.75; \}/);
     expect(breathe).toMatch(/50% \{ opacity: 1; \}/);
   });
 
-  it("places both star layers as fixed, oversized, inert sheets", () => {
-    for (const sel of [".stars", ".stars-near"]) {
-      const body = rules(sel);
-      expect(decl(body, "position"), sel).toBe("fixed");
-      expect(decl(body, "inset"), sel).toBe("-10%");
-      expect(decl(body, "z-index"), sel).toBe("-9");
-      expect(decl(body, "pointer-events"), sel).toBe("none");
+  it("no longer draws the stars in CSS: the canvas does", () => {
+    for (const sel of [".stars", ".stars-near", `${LIGHT} .stars`, `${LIGHT} .stars-near`]) {
+      expect(rules(sel), sel).toBe("");
     }
   });
 
-  it("fades both star layers toward the horizon", () => {
-    for (const sel of [".stars", ".stars-near"]) {
-      const body = rules(sel);
-      expect(decl(body, "mask-image"), sel).toBe(MASK);
-      expect(decl(body, "-webkit-mask-image"), sel).toBe(MASK);
-    }
+  it("places the sky canvas as a fixed, full-viewport, inert sheet under the content", () => {
+    const body = rules(".sky-canvas");
+    expect(decl(body, "position")).toBe("fixed");
+    expect(decl(body, "inset")).toBe("0");
+    expect(decl(body, "width")).toBe("100%");
+    expect(decl(body, "height")).toBe("100%");
+    expect(decl(body, "z-index")).toBe("-9");
+    expect(decl(body, "pointer-events")).toBe("none");
   });
 
-  it("draws the dark far layer as eight 1px dots and the near layer as four brighter ones", () => {
-    const far = rules(".stars");
-    expect(count(decl(far, "background-image") ?? "", "radial-gradient(1px 1px at ")).toBe(8);
-    expect(decl(far, "background-image")).toContain("radial-gradient(1px 1px at 34% 30%, var(--star-color) 99%, transparent)");
-    expect(decl(far, "background-size")).toBe("50% 50%");
-    expect(decl(far, "opacity")).toBe("calc(var(--star-strength) * 0.7)");
-
-    const near = rules(".stars-near");
-    const nearImage = decl(near, "background-image") ?? "";
-    expect(count(nearImage, "radial-gradient(")).toBe(4);
-    expect(nearImage).toContain("radial-gradient(1.8px 1.8px at 70% 26%, var(--star-color) 99%, transparent)");
-    expect(decl(near, "background-size")).toBe("80% 80%");
-    expect(decl(near, "opacity")).toBe("var(--star-strength)");
-  });
-
-  it("draws the light dust as eight 2px dots at the white mock-up's positions, near layer hidden", () => {
-    const far = rules(`${LIGHT} .stars`);
-    const image = decl(far, "background-image") ?? "";
-    expect(count(image, "radial-gradient(2px 2px at ")).toBe(8);
-    for (const at of ["12% 18%", "78% 12%", "34% 36%", "91% 40%", "6% 58%", "62% 48%", "48% 8%", "96% 66%"]) {
-      expect(image, at).toContain(`radial-gradient(2px 2px at ${at}, var(--star-color) 99%, transparent)`);
-    }
-    expect(decl(far, "background-size")).toBe("46% 46%");
-    expect(decl(far, "opacity")).toBe("var(--star-strength)");
-    expect(decl(rules(`${LIGHT} .stars-near`), "display")).toBe("none");
+  it("lifts the horizon glow with the scroll position (--sky-lift is set by the engine, 0 when absent)", () => {
+    expect(decl(rules(".galaxy::before"), "transform")).toBe("translateY(calc(var(--sky-lift, 0) * -7%))");
   });
 
   it("pins the horizon hairline", () => {
