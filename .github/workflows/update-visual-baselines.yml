@@ -25,7 +25,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Generate Linux baselines
-        run: npx playwright test e2e/visual.spec.ts --update-snapshots
+        run: npx playwright test e2e/visual.spec.ts --update-snapshots=all
 
       - name: Upload baselines
         uses: actions/upload-artifact@v4
