@@ -83,20 +83,17 @@ describe("the quiet backdrop CSS", () => {
       "--grid-color",
       "--rain",
       "--star-opacity",
+      // The star canvas (src/layout/sky/skyDraw.ts) carries its own colours, so no CSS star token is read any more.
+      "--star-color",
+      "--star-strength",
     ]) {
       expect(css, gone).not.toContain(gone);
     }
   });
 
-  it("defines the glow and star tokens in both themes", () => {
-    const dark = rules(":root");
-    const light = rules(LIGHT);
-    expect(decl(dark, "--horizon-glow")).toBe("0.3");
-    expect(decl(dark, "--star-strength")).toBe("0.5");
-    expect(decl(dark, "--star-color")).toBe("oklch(0.98 0.01 250)");
-    expect(decl(light, "--horizon-glow")).toBe("0.3");
-    expect(decl(light, "--star-strength")).toBe("0.6");
-    expect(decl(light, "--star-color")).toBe("oklch(0.55 0.08 250)");
+  it("defines the glow token in both themes", () => {
+    expect(decl(rules(":root"), "--horizon-glow")).toBe("0.3");
+    expect(decl(rules(LIGHT), "--horizon-glow")).toBe("0.3");
   });
 
   it("paints the light sky plain white, top to bottom (the white mock-up's page)", () => {
