@@ -51,6 +51,11 @@ describe("design-token contrast budget — coverage", () => {
     }
   });
 
+  it("covers the project gallery's fixed colours, the same in both themes: the browser frame's address and the cover note", () => {
+    expect(names).toContain("both themes: gallery browser-frame address on its bar");
+    expect(names).toContain("both themes: gallery cover note on its pill, over the lightest project gradient");
+  });
+
   it("covers a light-theme chip pair, not just dark", () => {
     expect(names.some((n) => n.startsWith("light: chip"))).toBe(true);
   });

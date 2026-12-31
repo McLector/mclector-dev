@@ -134,6 +134,41 @@ describe("useHashRoute", () => {
     expect(window.location.hash).toBe("#/project/taskbuddy");
   });
 
+  it("switchProject swaps the open project WITHOUT adding a history entry, so Back still closes", () => {
+    window.location.hash = "#/project/eiyu-system";
+    const { result } = renderHook(() => useHashRoute());
+    const before = window.history.length;
+
+    act(() => result.current.switchProject("taskbuddy"));
+    act(() => result.current.switchProject("welcome-to-lipa-city"));
+
+    expect(window.location.hash).toBe("#/project/welcome-to-lipa-city");
+    expect(result.current.openProjectId).toBe("welcome-to-lipa-city");
+    expect(window.history.length).toBe(before);
+  });
+
+  it("switchProject keeps every other hook instance in step (they sync on hashchange)", () => {
+    window.location.hash = "#/project/eiyu-system";
+    const a = renderHook(() => useHashRoute());
+    const b = renderHook(() => useHashRoute());
+
+    act(() => a.result.current.switchProject("taskbuddy"));
+
+    expect(b.result.current.openProjectId).toBe("taskbuddy");
+  });
+
+  it("switchProject percent-encodes the id and keeps the path and query", () => {
+    window.history.replaceState(null, "", "/?ref=x#/project/eiyu-system");
+    const { result } = renderHook(() => useHashRoute());
+
+    act(() => result.current.switchProject("üñî-project"));
+
+    expect(window.location.search).toBe("?ref=x");
+    expect(window.location.hash).toBe("#/project/%C3%BC%C3%B1%C3%AE-project");
+    expect(result.current.openProjectId).toBe("üñî-project");
+    window.history.replaceState(null, "", "/");
+  });
+
   it("close() clears the hash entirely and reports no open project", () => {
     window.location.hash = "#/project/eiyu-system";
     const { result } = renderHook(() => useHashRoute());

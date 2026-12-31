@@ -121,7 +121,7 @@ test.describe("desktop: a scaled, no-scroll window", () => {
     expect(b.y).toBeLessThan(a.y + a.height);
   });
 
-  test("shows every skill row and all four projects without clipping", async ({ page }) => {
+  test("shows every skill row and the three featured projects without clipping", async ({ page }) => {
     await open(page, 1440, 900);
 
     // The skills list is internally scrollable as a safety net, but at the
@@ -137,6 +137,22 @@ test.describe("desktop: a scaled, no-scroll window", () => {
       return list ? list.scrollHeight - list.clientHeight : -1;
     });
     expect(projectsOverflow, "projects list is clipped").toBeLessThanOrEqual(1);
+    await expect(page.locator('[data-testid="projects-list"] [data-project-row]')).toHaveCount(3);
+  });
+
+  test("View all keeps the card's size and scrolls inside it to the last project", async ({ page }) => {
+    await open(page, 1440, 900);
+    const card = page.locator('[data-bento-area="work"]');
+    const before = await card.boundingBox();
+
+    await card.getByRole("button", { name: /view all/i }).click();
+    const rows = card.locator("[data-project-row]");
+    await expect(rows).toHaveCount(8);
+
+    const after = await card.boundingBox();
+    expect(Math.abs((after?.height ?? 0) - (before?.height ?? 0)), "the card grew").toBeLessThanOrEqual(1);
+    await rows.last().scrollIntoViewIfNeeded();
+    await expect(rows.last()).toBeInViewport();
   });
 });
 

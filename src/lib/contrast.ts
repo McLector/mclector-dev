@@ -136,6 +136,13 @@ export const TOKEN_CONTRAST_PAIRS: TokenContrastPair[] = [
     background: DARK_OPEN_BAND,
     minimumRatio: 4.5,
   },
+  // The pressed type-filter chip and the popup's "Live demo" link: the solid button pair (--btn-ink on --btn-bg).
+  {
+    name: "dark: pressed filter chip / primary link (btn-ink on btn-bg)",
+    foreground: "#06070e",
+    background: "#f4f5f8",
+    minimumRatio: 7,
+  },
   // --- Light theme (white) ---
   // The hologram bay in the light theme: the darkest stop of its pale gradient (LIGHT_BAY_BG).
   {
@@ -176,6 +183,12 @@ export const TOKEN_CONTRAST_PAIRS: TokenContrastPair[] = [
   },
   // Oklab mix of ink #0e182b (62%) and the light arc #1a86f5 (38%).
   {
+    name: "light: pressed filter chip / primary link (btn-ink on btn-bg)",
+    foreground: "#f4f6ff",
+    background: "#0e182b",
+    minimumRatio: 7,
+  },
+  {
     name: "light: eyebrow (ink/arc mix) on card",
     foreground: "#183f71",
     background: LIGHT_CARD_BG_WORST_CASE,
@@ -204,6 +217,22 @@ export const TOKEN_CONTRAST_PAIRS: TokenContrastPair[] = [
     name: "light: Open to label (ink/arc mix) on the arc/17 band",
     foreground: "#1b5193",
     background: LIGHT_OPEN_BAND,
+    minimumRatio: 4.5,
+  },
+  // --- Both themes (fixed colours in src/components/Overlay/gallery.css) ---
+  // The project gallery's browser frame stays dark in either theme: its address text on the address field.
+  {
+    name: "both themes: gallery browser-frame address on its bar",
+    foreground: "#a3adc8",
+    background: "#0f1524",
+    minimumRatio: 4.5,
+  },
+  // The "coming soon" note on a project's cover: rgb(4 8 18 / 0.6) over the lightest placeholder stop of any project
+  // (#f3f9ff) brightened by the cover's white highlight and stripes (::after, 16% + 5%) = #656971.
+  {
+    name: "both themes: gallery cover note on its pill, over the lightest project gradient",
+    foreground: "#f4f7ff",
+    background: "#656971",
     minimumRatio: 4.5,
   },
 ];

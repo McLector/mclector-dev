@@ -62,3 +62,40 @@ test.describe("accessibility", () => {
     await assertNoBlockingViolations(page);
   });
 });
+
+/**
+ * The same gate with the project popup open, which the page-level scans above never see: the gallery (frames,
+ * thumbnails, a clip player), the split view's details, and the "coming soon" cover a project without screenshots
+ * shows instead.
+ */
+test.describe("accessibility of the project popup", () => {
+  const cases = [
+    { project: "eiyu-system", theme: "dark", width: 1440, height: 900 },
+    { project: "eiyu-system", theme: "dark", width: 390, height: 844 },
+    { project: "eiyu-system", theme: "light", width: 1440, height: 900 },
+    { project: "eiyu-system", theme: "light", width: 390, height: 844 },
+    { project: "stark-rent", theme: "dark", width: 1440, height: 900 },
+  ] as const;
+
+  for (const { project, theme, width, height } of cases) {
+    test(`#/project/${project} in the ${theme} theme at ${width}px has no serious or critical axe violations`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => localStorage.setItem("mclector-theme", value), theme);
+      await page.setViewportSize({ width, height });
+      await page.goto(`/#/project/${project}`);
+      const dialog = page.getByRole("dialog");
+      await expect(dialog.getByRole("heading", { level: 2 })).toBeVisible();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await assertNoBlockingViolations(page);
+    });
+  }
+
+  test("the clip slide (a video player with captions) has no serious or critical axe violations", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/#/project/eiyu-system");
+    await page.getByRole("button", { name: /^Clip:/ }).click();
+    await expect(page.getByTestId("project-gallery-stage").locator("video")).toBeVisible();
+    await assertNoBlockingViolations(page);
+  });
+});

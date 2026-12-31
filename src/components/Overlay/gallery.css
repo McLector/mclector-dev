@@ -1,0 +1,326 @@
+/*
+ * The project popup's gallery: a stage that frames the current screenshot (phone bezel, browser window, or as it
+ * is), a caption, and a thumbnail strip. Sizes inside the stage use container units, so a frame always fits the
+ * stage whatever the popup's width.
+ *
+ * Hover is keyed to a real mouse (`html[data-input="mouse"]`, src/lib/inputMode.ts), never a media query. Nothing
+ * here animates on its own; the only transitions are on press, hover and the current thumbnail.
+ */
+
+.pg {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pg-stage,
+.pg-cover {
+  position: relative;
+  aspect-ratio: 4 / 3.4;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+}
+
+.pg-stage[data-shape="wide"] {
+  aspect-ratio: 16 / 10;
+}
+
+.pg-stage {
+  /* Sideways drags are the gallery's swipe (ProjectGallery.tsx); vertical scrolling and pinch-zoom stay native. */
+  touch-action: pan-y pinch-zoom;
+  background:
+    radial-gradient(70% 60% at 50% 40%, color-mix(in oklab, var(--arc) 9%, transparent), transparent 70%),
+    color-mix(in oklab, var(--color-text-primary) 4%, var(--color-surface));
+}
+
+:where(:root[data-theme="light"]) .pg-stage {
+  background: linear-gradient(180deg, oklch(0.985 0.008 250), oklch(0.94 0.02 250));
+}
+
+.pg-media {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 5%;
+  container-type: size;
+}
+
+.pg-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+/* Browser window: the largest 16:10.6 box that fits the stage. */
+.pg-browser {
+  width: min(100cqw, calc(100cqh * 1.509));
+  aspect-ratio: 16 / 10.6;
+  display: flex;
+  flex-direction: column;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #050811;
+  box-shadow:
+    0 18px 40px -18px rgb(0 0 0 / 0.7),
+    0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+.pg-browser .pg-img {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+/* A clip is never cropped: its 16:9 frame letterboxes inside the window instead. */
+.pg-browser video.pg-img {
+  object-fit: contain;
+  background: #050811;
+}
+
+.pg-bar {
+  height: 22px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 9px;
+  background: #1a2133;
+}
+
+.pg-bar i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3a4560;
+}
+
+.pg-bar span {
+  margin-left: 8px;
+  flex: 1;
+  max-width: 220px;
+  padding: 2px 10px;
+  border-radius: 5px;
+  background: #0f1524;
+  color: #a3adc8;
+  font: 400 9px/1.4 var(--font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Phone: full stage height, 9:19.6, never wider than the stage. */
+.pg-phone {
+  height: min(100cqh, calc(100cqw * 19.6 / 9));
+  aspect-ratio: 9 / 19.6;
+  padding: 6px;
+  border-radius: 26px;
+  background: #05070c;
+  box-shadow:
+    0 18px 40px -16px rgb(0 0 0 / 0.75),
+    0 0 0 1px rgb(255 255 255 / 0.1);
+}
+
+.pg-phone .pg-img {
+  border-radius: 20px;
+}
+
+/* As it is: the whole picture, letterboxed if it must be. The picture fills the box and `contain` fits it inside,
+   whatever its shape (a percentage max-height would not resolve inside an auto-sized grid cell). */
+.pg-raw {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.pg-raw .pg-img {
+  position: absolute;
+  inset: 0;
+  object-fit: contain;
+  object-position: center;
+}
+
+.pg-nav {
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in oklab, var(--color-surface-raised) 85%, transparent);
+  backdrop-filter: blur(8px);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    scale 0.2s;
+}
+
+.pg-nav--prev {
+  left: 10px;
+}
+
+.pg-nav--next {
+  right: 10px;
+}
+
+.pg-nav svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+:where(:root[data-input="mouse"]) .pg-nav:hover {
+  background: var(--color-surface-raised);
+}
+
+.pg-nav:active {
+  scale: 0.94;
+}
+
+.pg-count {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 2;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--color-surface-raised) 88%, transparent);
+  color: var(--color-text-secondary);
+  font: 700 10px/1 var(--font-mono);
+  letter-spacing: 0.1em;
+}
+
+.pg-caption {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.pg-thumbs {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 2px 2px 4px;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.pg-thumb {
+  position: relative;
+  flex: none;
+  width: 76px;
+  height: 50px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1px solid var(--glass-border);
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-text-primary) 6%, transparent);
+  opacity: 0.6;
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    box-shadow 0.2s;
+}
+
+.pg-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.pg-thumb[aria-current="true"] {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--arc);
+}
+
+:where(:root[data-input="mouse"]) .pg-thumb:hover {
+  opacity: 1;
+}
+
+.pg-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.35);
+  color: #fff;
+}
+
+.pg-play svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.pg-nav:focus-visible,
+.pg-thumb:focus-visible {
+  outline: 2px solid var(--arc);
+  outline-offset: 2px;
+}
+
+/* No screenshots yet: the project's own gradient, its icon, a note and its stack. */
+.pg-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 20px;
+  text-align: center;
+}
+
+.pg-cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(70% 60% at 50% 30%, rgb(255 255 255 / 0.16), transparent 70%),
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.05) 0 1px, transparent 1px 14px);
+  pointer-events: none;
+}
+
+.pg-cover > * {
+  position: relative;
+  z-index: 1;
+}
+
+.pg-cover-msg {
+  margin: 0;
+  padding: 7px 11px;
+  border-radius: 999px;
+  background: rgb(4 8 18 / 0.6);
+  color: #f4f7ff;
+  font: 700 10px/1 var(--font-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.pg-cover-logos {
+  gap: 12px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: rgb(4 8 18 / 0.45);
+  color: rgb(255 255 255 / 0.92);
+}
+
+.pg-cover-logos svg {
+  width: 18px;
+  height: 18px;
+}

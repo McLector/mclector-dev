@@ -77,11 +77,12 @@ describe("content invariants", () => {
     }
   });
 
-  it("lists Welcome to Lipa City as a non-featured Roblox project led by the owner", () => {
+  it("lists Welcome to Lipa City as a featured Roblox project led by the owner", () => {
     const lipa = content.projects.find((p) => p.id === "welcome-to-lipa-city");
     expect(lipa).toBeDefined();
     expect(lipa?.title).toBe("Welcome to Lipa City");
-    expect(lipa?.featured).toBe(false);
+    expect(lipa?.featured).toBe(true);
+    expect(lipa?.category).toBe("game");
     expect(lipa?.status).toBe("complete");
     expect(lipa?.role).toMatch(/lead developer/i);
     expect(lipa?.stack).toEqual(expect.arrayContaining(["Luau", "Roblox Studio"]));
@@ -91,13 +92,120 @@ describe("content invariants", () => {
     ]);
   });
 
-  it("the four featured projects are unchanged by adding more", () => {
+  it("features exactly the owner's three picks, in order (2026-12-25: the ones with real screenshots)", () => {
     expect(content.projects.filter((p) => p.featured).map((p) => p.id)).toEqual([
       "eiyu-system",
       "taskbuddy",
+      "welcome-to-lipa-city",
+    ]);
+  });
+
+  it("keeps the other five projects in the data, reachable through View all and by link", () => {
+    expect(content.projects.filter((p) => !p.featured).map((p) => p.id)).toEqual([
       "stark-rent",
       "esp32-study-monitor",
+      "cleanops",
+      "mal-voice-assistant",
+      "vahlorun",
     ]);
+  });
+
+  it("calls the ESP32 monitor DeskPulse, keeps its stable id, and links the renamed repo", () => {
+    const desk = content.projects.find((p) => p.id === "esp32-study-monitor");
+    expect(desk?.title).toBe("DeskPulse");
+    expect(desk?.subtitle).toMatch(/ESP32/);
+    expect(desk?.links.map((l) => l.href)).toContain(
+      "https://github.com/McLector/DeskPulse_esp32-study-monitor",
+    );
+    expect(desk?.links.map((l) => l.href)).not.toContain(
+      "https://github.com/McLector/esp32-study-monitor",
+    );
+  });
+
+  it("links the CleanOps live demo", () => {
+    const cleanops = content.projects.find((p) => p.id === "cleanops");
+    expect(cleanops?.links).toContainEqual({
+      label: "Live demo",
+      href: "https://clean-ops-alpha.vercel.app/",
+      kind: "live",
+    });
+  });
+
+  it("describes TaskBuddy's payments as its README does: escrow at hire, no wallet, Xendit test mode", () => {
+    // TaskBuddy removed its user wallet (its migration 0056): a client pays per hire, and the escrowed payment is
+    // released on completion, in Xendit's test mode.
+    const taskbuddy = content.projects.find((p) => p.id === "taskbuddy");
+    expect(taskbuddy).toBeDefined();
+    const text = [taskbuddy!.summary, ...taskbuddy!.description, ...(taskbuddy!.highlights ?? [])].join(" ");
+    expect(text).not.toMatch(/wallet|real money/i);
+    expect(text).toMatch(/escrow/i);
+    expect(text).toMatch(/Xendit test mode/);
+    expect(taskbuddy!.stack).toContain("Xendit");
+    expect(taskbuddy!.stack.join(" ")).not.toMatch(/wallet/i);
+  });
+
+  it("states Eiyu's streak recovery and offline support the way its README does", () => {
+    const lines = (content.projects.find((p) => p.id === "eiyu-system")?.highlights ?? []).join(" ");
+    expect(lines).toMatch(/Recovery Quest/);
+    expect(lines).not.toMatch(/penalty quest/i);
+    expect(lines).toMatch(/On Android, quests keep working offline/);
+  });
+
+  it("gives every project a known category", () => {
+    for (const project of content.projects) {
+      expect(["mobile", "web", "iot", "game", "desktop"], project.id).toContain(project.category);
+    }
+  });
+
+  it("every featured project has three short highlights and at least two gallery items", () => {
+    for (const project of content.projects.filter((p) => p.featured)) {
+      expect(project.highlights, project.id).toHaveLength(3);
+      for (const line of project.highlights ?? []) {
+        expect(line.trim().length, project.id).toBeGreaterThan(0);
+        expect(line.length, `${project.id}: "${line}"`).toBeLessThanOrEqual(160);
+      }
+      expect(project.media?.length ?? 0, project.id).toBeGreaterThanOrEqual(2);
+    }
+  });
+
+  it("no project has more than three highlights", () => {
+    for (const project of content.projects) {
+      expect(project.highlights?.length ?? 0, project.id).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it("every gallery item has alt text, a caption, and lives in its project's public folder", () => {
+    for (const project of content.projects) {
+      for (const item of project.media ?? []) {
+        expect(item.alt.trim().length, item.src).toBeGreaterThan(0);
+        expect(item.caption.trim().length, item.src).toBeGreaterThan(0);
+        expect(item.src.startsWith(`/projects/${project.id}/`), item.src).toBe(true);
+        if (item.video) expect(item.video, item.src).toMatch(new RegExp(`^/projects/${project.id}/.+\\.mp4$`));
+        if (item.captions) expect(item.video, `${item.src} has captions but no clip`).toBeDefined();
+        if (item.captions) expect(item.captions, item.src).toMatch(/\.vtt$/);
+      }
+    }
+  });
+
+  it("every icon, screenshot, clip and caption file the content names exists in public/", () => {
+    // `src/` has no Node types, so ask Vite which files exist under public/projects.
+    const shipped = new Set(
+      Object.keys(import.meta.glob("/public/projects/**/*")).map((k) => k.replace(/^\/public/, "")),
+    );
+    const named = content.projects.flatMap((p) => [
+      p.thumbnail.src,
+      ...(p.media ?? []).flatMap((m) => [m.src, m.video, m.captions]),
+    ]);
+    const missing = named.filter((path): path is string => path !== undefined && !shipped.has(path));
+    expect(missing).toEqual([]);
+  });
+
+  it("every project has a real icon file, so no row falls back to a bare gradient", () => {
+    for (const project of content.projects) {
+      expect(project.thumbnail.src, project.id).toMatch(
+        new RegExp(`^/projects/${project.id}/icon\\.(svg|webp)$`),
+      );
+    }
   });
 
   it("every featured project has a thumbnail with alt text", () => {
