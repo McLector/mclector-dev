@@ -17,12 +17,14 @@ import {
   siFigma,
   siGit,
   siJavascript,
+  siLuau,
   siNextdotjs,
   siOpencode,
   siPostgresql,
   siPython,
   siReact,
   siRender,
+  siRobloxstudio,
   siShadcnui,
   siSupabase,
   siTailwindcss,
@@ -68,6 +70,9 @@ const SIMPLE: Record<string, SimpleIconLike> = {
   claude: siClaude,
   opencode: siOpencode,
   cline: siCline,
+  // Project stack logos only (the Latest projects card), not skills-grid tiles.
+  luau: siLuau,
+  robloxstudio: siRobloxstudio,
 };
 
 const fromSimple = (i: SimpleIconLike): SkillIconData => ({

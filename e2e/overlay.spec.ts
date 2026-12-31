@@ -32,19 +32,108 @@ test.describe("project detail overlay", () => {
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  test("a non-featured project (Welcome to Lipa City) is reachable by deep link", async ({ page }) => {
+  test("a non-featured project (CleanOps) is reachable by deep link", async ({ page }) => {
     const errors = collectPageErrors(page);
 
-    await page.goto("/#/project/welcome-to-lipa-city");
+    await page.goto("/#/project/cleanops");
 
     const dialog = page.locator(DIALOG);
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("heading", { name: "Welcome to Lipa City" })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "CleanOps" })).toBeVisible();
     await expect(dialog.getByRole("link", { name: /repository/i })).toHaveAttribute(
       "href",
-      "https://github.com/McLector/Lipa-Highlights-Rblx",
+      "https://github.com/McLector/cleanOps",
     );
     expect(errors, errors.join("\n")).toEqual([]);
+  });
+
+  test("View all reveals the other projects, and one opens from its row", async ({ page }) => {
+    await page.goto("/");
+    const card = page.locator('[data-bento-area="work"]');
+    await expect(card.locator("[data-project-row]")).toHaveCount(3);
+
+    await card.getByRole("button", { name: /view all 8 projects/i }).click();
+    await expect(card.locator("[data-project-row]")).toHaveCount(8);
+
+    await card.getByRole("group", { name: /filter projects by type/i }).getByRole("button", { name: "Web" }).click();
+    await expect(card.locator("[data-project-row]")).toHaveCount(1);
+    await card.locator('[data-project-row="cleanops"]').click();
+
+    await expect(page.locator(DIALOG).getByRole("heading", { name: "CleanOps" })).toBeVisible();
+    await expect(page).toHaveURL(/#\/project\/cleanops$/);
+  });
+
+  test("every icon, screenshot and poster in the popup actually loads", async ({ page }) => {
+    for (const id of ["eiyu-system", "taskbuddy", "welcome-to-lipa-city", "stark-rent"]) {
+      await page.goto(`/#/project/${id}`);
+      const dialog = page.locator(DIALOG);
+      await expect(dialog).toBeVisible();
+      const broken = await dialog.evaluate(async (root) => {
+        const imgs = [...root.querySelectorAll("img")];
+        // Thumbnails are lazy; load them now so a missing file cannot hide behind loading="lazy".
+        for (const img of imgs) img.loading = "eager";
+        await Promise.all(
+          imgs.map((img) =>
+            img.complete
+              ? null
+              : new Promise((settle) => {
+                  img.addEventListener("load", settle, { once: true });
+                  img.addEventListener("error", settle, { once: true });
+                  setTimeout(settle, 3000);
+                }),
+          ),
+        );
+        return imgs.filter((img) => img.naturalWidth === 0).map((img) => img.getAttribute("src"));
+      });
+      expect(broken, `${id}: broken images`).toEqual([]);
+    }
+  });
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1366, 768],
+  ] as const) {
+    test(`at ${width}x${height}, each featured project's links show above the pinned project bar`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile, "the bar is pinned in the desktop split view only");
+      await page.setViewportSize({ width, height });
+      for (const id of ["eiyu-system", "taskbuddy", "welcome-to-lipa-city"]) {
+        await page.goto(`/#/project/${id}`);
+        const dialog = page.locator(DIALOG);
+        await expect(dialog.getByRole("heading", { level: 2 })).toBeVisible();
+        // Bounding boxes, not toBeVisible: a sticky bar covering the links still counts as "visible".
+        const links = await dialog.getByRole("button", { name: "Copy link" }).boundingBox();
+        const bar = await dialog.getByRole("navigation", { name: "More projects" }).boundingBox();
+        expect(links && bar, id).toBeTruthy();
+        expect(links!.y + links!.height, `${id}: links hidden under the bar`).toBeLessThanOrEqual(bar!.y);
+        expect(bar!.y + bar!.height, `${id}: bar below the window`).toBeLessThanOrEqual(height);
+      }
+    });
+  }
+
+  test("previous/next switch project in place, and a single Back still closes the popup", async ({ page }) => {
+    await page.goto("/");
+    const firstRow = page.locator(ROW).first();
+    const id = await firstRow.getAttribute("data-project-row");
+    await firstRow.click();
+    const dialog = page.locator(DIALOG);
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByRole("button", { name: /^Next project:/ }).click();
+    await expect(page).not.toHaveURL(new RegExp(`#/project/${id}$`));
+    await dialog.getByRole("heading", { level: 2 }).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog.getByRole("heading", { level: 2 })).toBeFocused();
+
+    await page.goBack();
+
+    await expect(dialog).toHaveCount(0);
+    const focusedRow = await page.evaluate(
+      () => document.activeElement?.getAttribute("data-project-row") ?? null,
+    );
+    expect(focusedRow).toBe(id);
   });
 
   test("clicking a row opens the overlay and updates the URL hash", async ({ page }) => {

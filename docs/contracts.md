@@ -29,6 +29,16 @@ Frozen in `src/content/types.ts`: `Profile`, `Skill`, `Project`, `Social`,
 `Certification`, `SiteContent`, `ImageRef`. Every card takes content as
 props — never a deep import of `src/content/index.ts`.
 
+Change, 2026-12-25 (owner as integrator, the Latest Projects showcase):
+`Project` gained a required `category` (`ProjectCategory`: mobile, web, iot,
+game, desktop) and optional `highlights` (at most three lines) and `media`
+(`ProjectMedia[]`: screenshots and clips with alt text, a caption, a frame
+and an optional `portrait` flag). A project with highlights leads its detail
+view with `summary` and the highlights instead of the full `description`. `ImageRef.src` is now honoured for project icons: the icon is drawn
+over the placeholder gradient, which stays as the loading and error fallback.
+Every path a project names must exist under `public/projects/<id>/`;
+`src/content/content.test.ts` checks it.
+
 ## Component contracts
 
 | Stream | Component | Signature | Owns |
@@ -59,6 +69,14 @@ Project detail uses the URL hash: `#/project/:id`, where `:id` is a
 `Project.id` slug (stable forever — see `src/content/projects.ts`). Owned
 by Stream E (`src/lib/useHashRoute.ts`). An unknown slug renders the grid,
 not an error.
+
+Opening a project (`openProject`) pushes a history entry, so Back closes the
+detail view. Moving to the previous or next project inside it
+(`switchProject`, added 2026-12-25) replaces that entry instead, so one Back
+still closes the view however many projects were stepped through. A visit
+that starts on a featured project steps among the featured ones only; one
+that starts on a project behind "View all" steps through every project. Any
+known slug still opens, featured or not.
 
 ## Grid areas
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Project } from "@/content/types";
 import { setMotion } from "@/lib/motion";
@@ -23,12 +23,26 @@ const known: Project = {
   ],
   role: "Solo developer",
   status: "in-progress",
+  category: "mobile",
   year: "2026",
-  stack: ["React Native", "Expo", "Supabase"],
+  stack: ["React Native", "Expo", "Supabase", "Escrow wallet"],
   thumbnail: {
+    src: "/projects/eiyu-system/icon.svg",
     alt: "Eiyu-System app icon",
     placeholder: { kind: "gradient", seed: "eiyu-system", from: "#ff5f7e", to: "#b34fff" },
   },
+  highlights: ["Highlight one.", "Highlight two.", "Highlight three."],
+  media: [
+    { src: "/projects/eiyu-system/a.webp", alt: "Board", caption: "The board.", frame: "browser" },
+    { src: "/projects/eiyu-system/b.webp", alt: "Phone", caption: "On a phone.", frame: "phone" },
+    {
+      src: "/projects/eiyu-system/poster.webp",
+      video: "/projects/eiyu-system/clip.mp4",
+      alt: "Clip",
+      caption: "A clip.",
+      frame: "browser",
+    },
+  ],
   links: [
     { label: "Live demo", href: "https://eiyu-system.vercel.app", kind: "live" },
     { label: "Email me", href: "mailto:hello@example.com", kind: "case-study" },
@@ -36,7 +50,14 @@ const known: Project = {
   featured: true,
 };
 
-const other: Project = { ...known, id: "taskbuddy", title: "TaskBuddy", links: [] };
+const other: Project = {
+  ...known,
+  id: "taskbuddy",
+  title: "TaskBuddy",
+  links: [],
+  highlights: undefined,
+  media: undefined,
+};
 
 const projects = [known, other];
 
@@ -146,14 +167,37 @@ describe("ProjectOverlay — open via a known slug", () => {
     }
   });
 
-  it("renders ALL description paragraphs, one element each", () => {
+  it("renders ALL description paragraphs, one element each, for a project without highlights", () => {
+    window.location.hash = "#/project/taskbuddy";
     render(<ProjectOverlay projects={projects} />);
 
     const body = screen.getByTestId("project-overlay-description");
-    expect(body.children).toHaveLength(known.description.length);
-    for (const paragraph of known.description) {
+    expect(body.children).toHaveLength(other.description.length);
+    for (const paragraph of other.description) {
       expect(within(body).getByText(paragraph)).toBeInTheDocument();
     }
+  });
+
+  it("leads with the one-line summary instead, when the highlights carry the detail", () => {
+    render(<ProjectOverlay projects={projects} />);
+
+    const body = screen.getByTestId("project-overlay-description");
+    expect(body.children).toHaveLength(1);
+    expect(body).toHaveTextContent(known.summary);
+    expect(within(body).queryByText(known.description[0])).not.toBeInTheDocument();
+  });
+
+  it("puts the links and Copy link right after the lead, ahead of the highlights", () => {
+    render(<ProjectOverlay projects={projects} />);
+    const lead = screen.getByTestId("project-overlay-description");
+    const live = screen.getByRole("link", { name: /Live demo/ });
+    const copy = screen.getByRole("button", { name: "Copy link" });
+    const highlights = screen.getByRole("list", { name: "Highlights" });
+
+    const follows = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(follows(lead, live)).toBe(true);
+    expect(follows(live, highlights)).toBe(true);
+    expect(follows(copy, highlights)).toBe(true);
   });
 
   it("renders links as real anchors, with target/rel only for external https links", () => {
@@ -335,5 +379,259 @@ describe("ProjectOverlay — the Animations toggle", () => {
     expect(screen.getByTestId("project-overlay-thumb")).toHaveAttribute("data-layout-id");
     expect(matchMedia).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+});
+
+describe("ProjectOverlay — the split view's content", () => {
+  beforeEach(() => {
+    window.location.hash = "#/project/eiyu-system";
+  });
+
+  it("lists the highlights under their own heading", () => {
+    render(<ProjectOverlay projects={projects} />);
+    const list = screen.getByRole("list", { name: "Highlights" });
+    expect(within(list).getAllByRole("listitem").map((li) => li.textContent)).toEqual(known.highlights);
+  });
+
+  it("has no highlights section for a project without highlights", () => {
+    window.location.hash = "#/project/taskbuddy";
+    render(<ProjectOverlay projects={projects} />);
+    expect(screen.queryByRole("list", { name: "Highlights" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Highlights" })).not.toBeInTheDocument();
+  });
+
+  it("shows the screenshot gallery for a project that has screenshots", () => {
+    render(<ProjectOverlay projects={projects} />);
+    expect(screen.getByTestId("project-gallery")).toBeInTheDocument();
+    expect(screen.getByTestId("project-gallery-caption")).toHaveTextContent("The board.");
+  });
+
+  it("shows the designed cover for a project without screenshots", () => {
+    window.location.hash = "#/project/taskbuddy";
+    render(<ProjectOverlay projects={projects} />);
+    expect(screen.getByTestId("project-gallery-cover")).toBeInTheDocument();
+  });
+
+  it("names the project's type among the facts", () => {
+    render(<ProjectOverlay projects={projects} />);
+    const facts = screen.getByTestId("project-overlay-facts");
+    expect(within(facts).getByText("Type")).toBeInTheDocument();
+    expect(within(facts).getByText("Mobile")).toBeInTheDocument();
+  });
+
+  it("draws a stack chip's brand logo when it has one, and just the word when it does not", () => {
+    render(<ProjectOverlay projects={projects} />);
+    const stack = screen.getByTestId("project-overlay-stack");
+    expect(within(stack).getByText("React Native").closest("li")?.querySelector("svg")).not.toBeNull();
+    expect(within(stack).getByText("Escrow wallet").closest("li")?.querySelector("svg")).toBeNull();
+  });
+
+  it("offers to copy the project's own link", async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<ProjectOverlay projects={projects} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+    });
+
+    expect(writeText).toHaveBeenCalledWith(
+      `${window.location.origin}${window.location.pathname}${window.location.search}#/project/eiyu-system`,
+    );
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+  });
+
+  it("offers Copy link even for a project with no other links", () => {
+    window.location.hash = "#/project/taskbuddy";
+    render(<ProjectOverlay projects={projects} />);
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+  });
+});
+
+describe("ProjectOverlay — previous and next project", () => {
+  // Content order puts a non-featured project first; the popup walks featured first, like the card's list. Three
+  // featured projects (Eiyu, TaskBuddy, Lipa) plus one that sits behind "View all" (Stark).
+  const stark: Project = { ...other, id: "stark", title: "Stark", featured: false };
+  const third: Project = { ...other, id: "lipa", title: "Lipa", featured: true };
+  const three = [stark, known, other, third];
+
+  beforeEach(() => {
+    window.location.hash = "#/project/eiyu-system";
+  });
+
+  it("names both neighbours, featured first and wrapping around the ends", () => {
+    render(<ProjectOverlay projects={three} />);
+    expect(screen.getByRole("button", { name: "Previous project: Lipa" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next project: TaskBuddy" })).toBeInTheDocument();
+  });
+
+  it("switches project in place, replacing the history entry so Back still closes the popup", async () => {
+    const user = userEvent.setup();
+    render(<ProjectOverlay projects={three} />);
+    const before = window.history.length;
+
+    await user.click(screen.getByRole("button", { name: "Next project: TaskBuddy" }));
+
+    expect(window.location.hash).toBe("#/project/taskbuddy");
+    expect(window.history.length).toBe(before);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("TaskBuddy");
+    expect(screen.getByRole("dialog")).toHaveAccessibleName("TaskBuddy");
+  });
+
+  it("keeps focus on the button pressed, so it can be pressed again, and announces the new project", async () => {
+    const user = userEvent.setup();
+    render(<ProjectOverlay projects={three} />);
+
+    await user.click(screen.getByRole("button", { name: "Next project: TaskBuddy" }));
+    const next = screen.getByRole("button", { name: "Next project: Lipa" });
+    expect(next).toHaveFocus();
+    expect(screen.getByTestId("project-overlay-announcer")).toHaveTextContent("TaskBuddy");
+
+    await user.click(next);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Lipa");
+  });
+
+  it("switches with ← and →, and moves focus to the new title", async () => {
+    const user = userEvent.setup();
+    renderWithTrigger(<ProjectOverlay projects={three} />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Eiyu-System" })).toHaveFocus());
+
+    await user.keyboard("{ArrowRight}");
+    expect(window.location.hash).toBe("#/project/taskbuddy");
+    await waitFor(() => expect(screen.getByRole("heading", { name: "TaskBuddy" })).toHaveFocus());
+
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(window.location.hash).toBe("#/project/lipa");
+  });
+
+  it("ignores arrows with a modifier held (Alt+← is the browser's Back)", async () => {
+    const user = userEvent.setup();
+    renderWithTrigger(<ProjectOverlay projects={three} />);
+    await screen.findByRole("dialog");
+
+    await user.keyboard("{Alt>}{ArrowRight}{/Alt}{Control>}{ArrowLeft}{/Control}{Meta>}{ArrowRight}{/Meta}");
+    expect(window.location.hash).toBe("#/project/eiyu-system");
+  });
+
+  it("inside the gallery, the arrows step through screenshots instead of switching project", async () => {
+    const user = userEvent.setup();
+    render(<ProjectOverlay projects={three} />);
+
+    screen.getByRole("button", { name: "Next screenshot" }).focus();
+    await user.keyboard("{ArrowRight}");
+
+    expect(window.location.hash).toBe("#/project/eiyu-system");
+    expect(screen.getByTestId("project-gallery-caption")).toHaveTextContent("On a phone.");
+  });
+
+  it("leaves the arrows to a focused video player", async () => {
+    const user = userEvent.setup();
+    render(<ProjectOverlay projects={three} />);
+    await user.click(screen.getByRole("button", { name: /clip: a clip/i }));
+
+    const video = screen.getByTestId("project-gallery-stage").querySelector("video")!;
+    fireEvent.keyDown(video, { key: "ArrowRight" });
+
+    expect(window.location.hash).toBe("#/project/eiyu-system");
+    expect(screen.getByTestId("project-gallery-caption")).toHaveTextContent("A clip.");
+  });
+
+  it("starts the next project's gallery at its first screenshot", async () => {
+    const user = userEvent.setup();
+    const withShots = { ...other, media: known.media };
+    render(<ProjectOverlay projects={[known, withShots]} />);
+
+    await user.click(screen.getByRole("button", { name: /clip: a clip/i }));
+    await user.click(screen.getByRole("button", { name: "Next project: TaskBuddy" }));
+
+    expect(screen.getByTestId("project-gallery-caption")).toHaveTextContent("The board.");
+  });
+
+  it("from a featured project, cycles the featured projects only, never one behind View all", async () => {
+    const user = userEvent.setup();
+    render(<ProjectOverlay projects={three} />);
+
+    for (const expected of ["TaskBuddy", "Lipa", "Eiyu-System"]) {
+      await user.click(screen.getByRole("button", { name: /^Next project:/ }));
+      expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(expected);
+    }
+    expect(screen.queryByRole("button", { name: /project: Stark$/ })).not.toBeInTheDocument();
+  });
+
+  it("the arrow keys keep to the featured projects too", async () => {
+    const user = userEvent.setup();
+    renderWithTrigger(<ProjectOverlay projects={three} />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Eiyu-System" })).toHaveFocus());
+
+    await user.keyboard("{ArrowLeft}");
+    expect(window.location.hash).toBe("#/project/lipa");
+    await user.keyboard("{ArrowLeft}");
+    expect(window.location.hash).toBe("#/project/taskbuddy");
+  });
+
+  it("a visit that opens on a project behind View all walks every project", () => {
+    window.location.hash = "#/project/stark";
+    render(<ProjectOverlay projects={three} />);
+
+    expect(screen.getByRole("button", { name: "Previous project: Lipa" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next project: Eiyu-System" })).toBeInTheDocument();
+  });
+
+  it("stepping from there into a featured project keeps the full cycle, so the rest stay reachable", async () => {
+    const user = userEvent.setup();
+    window.location.hash = "#/project/stark";
+    render(<ProjectOverlay projects={three} />);
+
+    await user.click(screen.getByRole("button", { name: "Next project: Eiyu-System" }));
+
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Eiyu-System");
+    expect(screen.getByRole("button", { name: "Previous project: Stark" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next project: TaskBuddy" })).toBeInTheDocument();
+  });
+
+  it("a link to a project behind View all, followed while a featured one is open, still opens it", async () => {
+    render(<ProjectOverlay projects={three} />);
+    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Eiyu-System");
+
+    act(() => {
+      window.location.hash = "#/project/stark";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Stark"));
+    expect(screen.getByRole("button", { name: "Previous project: Lipa" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next project: Eiyu-System" })).toBeInTheDocument();
+  });
+
+  it("with only one featured project, walks every project instead of offering nothing", () => {
+    const loneFeatured = [known, { ...other, featured: false }, stark];
+    render(<ProjectOverlay projects={loneFeatured} />);
+
+    expect(screen.getByRole("button", { name: "Previous project: Stark" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Next project: TaskBuddy" })).toBeInTheDocument();
+  });
+
+  it("offers no previous/next, and ignores the arrows, when there is only one project", async () => {
+    const user = userEvent.setup();
+    renderWithTrigger(<ProjectOverlay projects={[known]} />);
+    await screen.findByRole("dialog");
+
+    expect(screen.queryByRole("button", { name: /previous project|next project/i })).not.toBeInTheDocument();
+    await user.keyboard("{ArrowRight}");
+    expect(window.location.hash).toBe("#/project/eiyu-system");
+  });
+
+  it("with Animations on, a project switched to does not morph in from its row behind the scrim", async () => {
+    setMotion("on");
+    const user = userEvent.setup();
+    render(<ProjectOverlay projects={three} />);
+    expect(screen.getByTestId("project-overlay-thumb")).toHaveAttribute("data-layout-id", "project-eiyu-system");
+
+    await user.click(screen.getByRole("button", { name: "Next project: TaskBuddy" }));
+    expect(screen.getByTestId("project-overlay-thumb")).not.toHaveAttribute("data-layout-id");
+
+    // Nor on the way back to the one it opened with: that row is still behind the scrim too.
+    await user.click(screen.getByRole("button", { name: "Previous project: Eiyu-System" }));
+    expect(screen.getByTestId("project-overlay-thumb")).not.toHaveAttribute("data-layout-id");
   });
 });

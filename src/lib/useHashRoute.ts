@@ -67,6 +67,11 @@ export type HashRoute = {
   openProjectId: string | null;
   /** Navigates to `#/project/:id`, pushing a history entry so Back closes the detail view. */
   openProject: (id: string) => void;
+  /**
+   * Swaps the open project in place (the popup's previous/next), REPLACING the history entry rather than pushing
+   * one, so Back closes the popup instead of walking back through every project viewed.
+   */
+  switchProject: (id: string) => void;
   /** Clears the fragment entirely (`window.location.hash === ""`). */
   close: () => void;
 };
@@ -100,10 +105,19 @@ export function useHashRoute(): HashRoute {
     setOpenProjectId(parseProjectHash(next));
   }, []);
 
+  const switchProject = useCallback((id: string) => {
+    const next = projectHash(id);
+    const oldURL = window.location.href;
+    window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${next}`);
+    // replaceState fires no hashchange, and that event is what keeps every other instance of this hook in step.
+    window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL, newURL: window.location.href }));
+    setOpenProjectId(parseProjectHash(next));
+  }, []);
+
   const close = useCallback(() => {
     window.location.hash = "";
     setOpenProjectId(null);
   }, []);
 
-  return { openProjectId, openProject, close };
+  return { openProjectId, openProject, switchProject, close };
 }

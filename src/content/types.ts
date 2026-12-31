@@ -15,6 +15,7 @@
  * missing asset is a deliberately designed render state, not a broken
  * `<img>`. See `src/content/assets.ts` for the swap point. */
 export type ImageRef = {
+  /** Root-relative path under public/. Unset = only the placeholder is drawn. */
   src?: string;
   alt: string;
   placeholder: {
@@ -79,6 +80,26 @@ export type Skill = {
 
 export type ProjectStatus = "live" | "in-progress" | "complete" | "planning";
 
+/** What kind of thing a project is: the tag on its row and the type filter in the card. */
+export type ProjectCategory = "mobile" | "web" | "iot" | "game" | "desktop";
+
+/** One screenshot or demo clip in a project's detail gallery. */
+export type ProjectMedia = {
+  /** Root-relative path under `public/projects/<id>/`. For a clip, this is its poster frame. */
+  src: string;
+  alt: string;
+  /** One line on what the screen shows, rendered under the gallery stage. */
+  caption: string;
+  /** How the stage frames it: a phone bezel, a browser window, or the image as it is. */
+  frame: "phone" | "browser" | "none";
+  /** Taller than it is wide (an unframed phone screen, say): the gallery switches to its tall stage. */
+  portrait?: boolean;
+  /** A short mp4 demo clip. It never plays on its own: the visitor presses play. */
+  video?: string;
+  /** WebVTT captions for the clip. */
+  captions?: string;
+};
+
 export type ProjectLink = {
   label: string;
   href: string;
@@ -95,12 +116,21 @@ export type Project = {
   description: string[];
   role: string;
   status: ProjectStatus;
+  category: ProjectCategory;
   year: string;
   stack: string[];
+  /** The app icon. `src` set = drawn as an <img> over the placeholder gradient. */
   thumbnail: ImageRef;
   cover?: ImageRef;
+  /**
+   * Up to three short lines for the detail view: the best feature, how it works, the owner's part. When set, the
+   * detail view leads with `summary` and these lines rather than the full `description`.
+   */
+  highlights?: string[];
+  /** Screenshots and clips for the detail gallery, in order. None = a designed cover instead. */
+  media?: ProjectMedia[];
   links: ProjectLink[];
-  /** true = appears in the "Latest projects" list; false = overlay-reachable only. */
+  /** true = listed in the "Latest projects" card by default; false = behind "View all" and reachable by link. */
   featured: boolean;
 };
 

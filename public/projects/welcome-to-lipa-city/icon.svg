@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><!-- Welcome to Lipa City mark: the Carmel Church facade. -->
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb347"/><stop offset="1" stop-color="#ff5f7e"/></linearGradient></defs>
+<rect width="48" height="48" fill="url(#g)"/>
+<g fill="#fff"><rect x="23.1" y="6.5" width="1.8" height="7"/><rect x="20.8" y="8.6" width="6.4" height="1.8"/>
+<path d="M9.5 25.5L24 14.5l14.5 11z"/><rect x="11.5" y="25" width="25" height="13.5"/><rect x="7" y="38" width="34" height="2.4" rx="1.2"/></g>
+<g fill="#962828" fill-opacity=".55"><circle cx="24" cy="22" r="2.3"/>
+<path d="M21 38.5v-6.2a3 3 0 0 1 6 0v6.2zM14.3 38.5v-4.3a2 2 0 0 1 4 0v4.3zM29.7 38.5v-4.3a2 2 0 0 1 4 0v4.3z"/></g></svg>

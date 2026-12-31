@@ -15,7 +15,7 @@ function fallbackInitials(label: string): string {
  * its own viewBox, and the hand-drawn stand-ins are stroked rather than filled.
  * Skills with no registered mark render a lettered glyph instead of a broken icon.
  */
-export function SkillIcon({ skill, className }: { skill: Skill; className?: string }) {
+export function SkillIcon({ skill, className }: { skill: Pick<Skill, "label" | "icon">; className?: string }) {
   const icon = getSkillIcon(skill.icon);
 
   if (!icon) {

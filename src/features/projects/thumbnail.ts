@@ -2,11 +2,9 @@ import type { CSSProperties } from "react";
 import type { Project } from "@/content/types";
 
 /**
- * `ImageRef.src` is undefined by design in v1 (src/content/types.ts), so a
- * project thumbnail is painted from its `placeholder` gradient descriptor.
- * Rendering an <img> with no src would give us a broken-image glyph; this
- * gives us a deliberate, deterministic mark instead. Same technique the
- * location card uses for its map texture.
+ * A project icon's backdrop, painted from its `placeholder` gradient descriptor. <ProjectIcon> draws the real icon
+ * file (`ImageRef.src`) on top, so this is what shows while the file loads, if it fails, or if there is none: a
+ * deliberate mark rather than a broken-image glyph. The gallery's no-screenshots cover uses it too.
  */
 export function thumbnailStyle(thumbnail: Project["thumbnail"]): CSSProperties {
   const { from, to } = thumbnail.placeholder;
@@ -21,9 +19,10 @@ export function thumbnailStyle(thumbnail: Project["thumbnail"]): CSSProperties {
 }
 
 /**
- * The shared-layout id linking a row's thumbnail in <ProjectsCard> to the
- * same project's thumbnail in <ProjectOverlay>, so `motion` morphs one into
- * the other. Both ends must agree, hence one function.
+ * The shared-layout id linking a row's icon in <ProjectsCard> to the same
+ * project's icon in <ProjectOverlay>, so `motion` morphs one into the other
+ * (only while the Animations toggle is on). Both ends must agree, hence one
+ * function.
  */
 export function projectLayoutId(id: string): string {
   return `project-${id}`;
