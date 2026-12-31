@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import type { Project } from "@/content/types";
 import { setMotion } from "@/lib/motion";
+import { IGNORED_TARGET } from "@/layout/sky/skyEngine";
 import { ProjectOverlay } from "./ProjectOverlay";
 
 /**
@@ -271,6 +272,15 @@ describe("ProjectOverlay — closing", () => {
     await user.click(screen.getByTestId("project-overlay-backdrop"));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("tells the sky to ignore a press on the backdrop, so closing never sets off a ripple behind the popup", () => {
+    // The backdrop sits beside the dialog, not inside it, so [role="dialog"] does not cover it.
+    render(<ProjectOverlay projects={projects} />);
+    const backdrop = screen.getByTestId("project-overlay-backdrop");
+
+    expect(backdrop.closest('[role="dialog"]'), "the backdrop is outside the dialog").toBeNull();
+    expect(backdrop.closest(IGNORED_TARGET), "the sky's ignore list must cover the backdrop").not.toBeNull();
   });
 
   it("returns focus to the element that was focused when it opened", async () => {

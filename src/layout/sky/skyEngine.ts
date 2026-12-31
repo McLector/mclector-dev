@@ -18,9 +18,10 @@ const STRENGTH = 0.55;
 
 /**
  * What a click or tap must NOT answer to: anything the visitor can operate, and every bento card (so the sky
- * only reacts to empty space, the margins and the window's own panel).
+ * only reacts to empty space, the margins and the window's own panel). Exported so a component that layers UI over
+ * the sky (the project popup's backdrop) can prove it is covered.
  */
-const IGNORED_TARGET = 'a, button, input, select, textarea, summary, label, [role="button"], [role="dialog"], [data-bento-area], [data-sky-ignore]';
+export const IGNORED_TARGET ='a, button, input, select, textarea, summary, label, [role="button"], [role="dialog"], [data-bento-area], [data-sky-ignore]';
 
 /**
  * Paints and animates the backdrop's stars on a full-viewport canvas.

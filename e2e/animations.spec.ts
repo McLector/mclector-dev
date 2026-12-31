@@ -154,6 +154,28 @@ test.describe("the Animations toggle, switched on", () => {
       await page.waitForTimeout(350);
       expect((await paintedAround(page, 300, 300, R)) - beforeSky, "the ring").toBeGreaterThan(200);
     });
+
+    test(`a ${pointerType === "mouse" ? "click" : "tap"} on the project popup's backdrop leaves the sky alone`, async ({ page }) => {
+      await page.goto("/#/project/eiyu-system");
+      await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
+      const backdrop = page.getByTestId("project-overlay-backdrop");
+      await expect(backdrop).toBeVisible();
+      await page.waitForTimeout(600); // let the popup's entrance settle
+      const R = 200;
+
+      // On the backdrop (the press that closes the popup): ignored, so no ring behind the closing popup.
+      const beforeBackdrop = await paintedAround(page, 300, 300, R);
+      await pointerDownAt(page, pointerType, 300, 300, '[data-testid="project-overlay-backdrop"]');
+      await page.waitForTimeout(350);
+      expect(Math.abs((await paintedAround(page, 300, 300, R)) - beforeBackdrop), "the backdrop must not trigger the sky").toBeLessThan(80);
+      await page.waitForTimeout(1500); // let any stray ring die
+
+      // Control: the same press on the page itself still rings, so the measurement can see a ring with the popup open.
+      const beforeSky = await paintedAround(page, 300, 300, R);
+      await pointerDownAt(page, pointerType, 300, 300);
+      await page.waitForTimeout(350);
+      expect((await paintedAround(page, 300, 300, R)) - beforeSky, "the ring").toBeGreaterThan(200);
+    });
   }
 
   test("the sky does not widen the page on a phone, with animations on", async ({ page }) => {

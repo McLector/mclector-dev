@@ -169,6 +169,7 @@ export function ProjectOverlay({ projects }: { projects: Project[] }) {
         >
           <div
             data-testid="project-overlay-backdrop"
+            data-sky-ignore
             aria-hidden="true"
             onClick={close}
             className="absolute inset-0 bg-[var(--scrim)] backdrop-blur-sm"
