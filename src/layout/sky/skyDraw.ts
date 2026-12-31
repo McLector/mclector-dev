@@ -35,7 +35,8 @@ export const RIPPLE_SPEED = 200;
 
 type Rgb = readonly [number, number, number];
 const COLORS: Record<Scene["theme"], { star: Rgb; arc: Rgb; far: number; near: number; add: boolean }> = {
-  // The star and arc colours are the site's own (--star-color and --arc in index.css), as plain RGB for canvas.
+  // The arc colour is the site's own (--arc in index.css), as plain RGB for canvas. The star colours live only here;
+  // they were taken from the CSS star tokens this canvas replaced (dark oklch(0.98 0.01 250), light oklch(0.55 0.08 250)).
   dark: { star: [236, 244, 255], arc: [94, 200, 255], far: 0.35, near: 0.55, add: true },
   light: { star: [78, 112, 160], arc: [26, 134, 245], far: 0.55, near: 0.6, add: false },
 };

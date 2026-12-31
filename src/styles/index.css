@@ -63,11 +63,10 @@
     --sky-top: oklch(0.19 0.07 264);
     --sky-mid: oklch(0.11 0.05 270);
     --sky-bottom: oklch(0.06 0.025 275);
-    --star-color: oklch(0.98 0.01 250);
-    /* The quiet backdrop: the arc-blue horizon glow's strength (a 0–1 mix of --arc) and the star layers'
-       opacity. Values are the approved dark mock-up's (docs/reference/2026-11-05-background-horizon-dust-mockup.html). */
+    /* The quiet backdrop: the arc-blue horizon glow's strength (a 0–1 mix of --arc). The value is the approved dark
+       mock-up's (docs/reference/2026-11-05-background-horizon-dust-mockup.html). The stars are drawn on a canvas with
+       their own colours (src/layout/sky/skyDraw.ts), so they have no token here. */
     --horizon-glow: 0.3;
-    --star-strength: 0.5;
 
     /* Floating glass card */
     --glass-bg: oklch(0.17 0.014 278 / 0.5);
@@ -117,9 +116,7 @@
     --sky-top: #fff;
     --sky-mid: #fff;
     --sky-bottom: #fff;
-    --star-color: oklch(0.55 0.08 250);
     --horizon-glow: 0.3;
-    --star-strength: 0.6;
 
     --color-surface: #fff;
     --color-surface-raised: #fff;
